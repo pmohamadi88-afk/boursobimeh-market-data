@@ -1,6 +1,6 @@
 name: TSETMC connectivity test
 
-on:
+'on':
   workflow_dispatch:
   schedule:
     - cron: "15 9 * * 6,0,1,2,3"
