@@ -32,6 +32,8 @@ jobs:
 
       - name: Test TSETMC endpoints
         run: python tsetmc_test.py
+      - name: Validate market data quality
+        run: python data_quality.py
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
