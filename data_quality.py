@@ -311,7 +311,7 @@ def main():
             "has_daily_trade": to_number(row.get("zTotTran")) > 0
         })
     # اطلاعات تشخیصی برای بررسی تاریخ بازار
-    diagnostics = {
+        diagnostics = {
         "market_watch_dates": dict(
             Counter(
                 str(row.get("dEven"))
@@ -332,7 +332,9 @@ def main():
                 if key in row
             }
             for row in indices[:5]
-        ]
+        ],
+
+        "matched_samples": matched_samples
     }
     failed_checks = [
         item for item in checks
