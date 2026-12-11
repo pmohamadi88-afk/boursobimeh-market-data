@@ -283,7 +283,7 @@ def main():
         if to_number(row.get("zTotTran")) > 0
     ]
 
-    selected_rows = (active_rows or common_rows)[:5]
+    selected_rows = active_rows[:5]
 
     matched_samples = []
 
