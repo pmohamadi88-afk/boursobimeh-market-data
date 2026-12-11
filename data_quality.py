@@ -198,18 +198,28 @@ def main():
 
     # استخراج تاریخ داده‌های دیده‌بان
     dates = sorted({
-        str(row.get("dEven"))
-        for row in market_watch
-        if row.get("dEven") is not None
-    })
+    str(row.get("dEven")).strip()
+    for row in market_watch
+    if row.get("dEven") is not None
+})
 
-    market_date = dates[-1] if dates else None
+valid_dates = [
+    d for d in dates
+    if len(d) == 8
+    and d.isdigit()
+    and d != "00000000"
+]
+
+market_date = valid_dates[-1] if valid_dates else None
 
     checks.append({
-        "check": "market_date_available",
-        "passed": market_date is not None,
-        "value": market_date
-    })
+    "check": "market_date_available",
+    "passed": market_date is not None,
+    "value": market_date,
+    "invalid_date_values": [
+        d for d in dates if d not in valid_dates
+    ][:10]
+})
 
     # بررسی سازگاری شناسه نمادها
     market_codes = {
