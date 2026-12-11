@@ -172,7 +172,26 @@ def main():
             "value": client_duplicates
         }
     ])
+    # بررسی سازگاری شناسه نمادها
+    market_codes = {
+        normalize_code(row.get("insCode"))
+        for row in market_watch
+        if row.get("insCode") is not None
+    }
 
+    client_codes = {
+        normalize_code(row.get("insCode"))
+        for row in client_type
+        if row.get("insCode") is not None
+    }
+
+    overlap = market_codes.intersection(client_codes)
+
+    checks.append({
+        "check": "client_market_overlap",
+        "passed": len(overlap) > 0,
+        "value": len(overlap)
+    })
     # بررسی اطلاعات ناقص
     required_fields = [
         "insCode",
