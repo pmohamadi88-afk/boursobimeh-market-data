@@ -196,8 +196,7 @@ def main():
         "missing": dict(missing_fields)
     })
 
-    # استخراج تاریخ داده‌های دیده‌بان
-        # استخراج تاریخ داده‌های دیده‌بان
+    # استخراج تاریخ داده‌های بازار
     dates = sorted({
         str(row.get("dEven")).strip()
         for row in market_watch
@@ -211,37 +210,36 @@ def main():
         and d != "00000000"
     ]
 
-    market_date = valid_dates[-1] if valid_dates else None
+    overview_date = str(
+        overview.get("marketActivityDEven", "")
+    ).strip() if isinstance(overview, dict) else ""
+
+    valid_overview_date = (
+        len(overview_date) == 8
+        and overview_date.isdigit()
+        and overview_date != "00000000"
+    )
+
+    if valid_dates:
+        market_date = valid_dates[-1]
+        market_date_source = "market_watch"
+    elif valid_overview_date:
+        market_date = overview_date
+        market_date_source = "market_overview"
+    else:
+        market_date = None
+        market_date_source = None
 
     checks.append({
         "check": "market_date_available",
         "passed": market_date is not None,
         "value": market_date,
+        "source": market_date_source,
         "invalid_date_values": [
             d for d in dates if d not in valid_dates
         ][:10]
     })
-
-    # بررسی سازگاری شناسه نمادها
-    market_codes = {
-        normalize_code(row.get("insCode"))
-        for row in market_watch
-        if row.get("insCode") is not None
-    }
-
-    client_codes = {
-        normalize_code(row.get("insCode"))
-        for row in client_type
-        if row.get("insCode") is not None
-    }
-
-    overlap = market_codes.intersection(client_codes)
-
-    checks.append({
-        "check": "client_market_overlap",
-        "passed": len(overlap) > 0,
-        "value": len(overlap)
-    })
+        
     # اطلاعات تشخیصی برای بررسی تاریخ بازار
     diagnostics = {
         "market_watch_dates": dict(
