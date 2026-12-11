@@ -1,4 +1,4 @@
-import requests
+0import requests
 import json
 import os
 from datetime import datetime, timezone
@@ -311,7 +311,7 @@ def main():
             "has_daily_trade": to_number(row.get("zTotTran")) > 0
         })
     # اطلاعات تشخیصی برای بررسی تاریخ بازار
-        diagnostics = {
+    diagnostics = {
         "market_watch_dates": dict(
             Counter(
                 str(row.get("dEven"))
