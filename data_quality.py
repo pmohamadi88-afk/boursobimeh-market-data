@@ -260,7 +260,7 @@ def main():
     })
         
     # اطلاعات تشخیصی برای بررسی تاریخ بازار
-    diagnostics = {
+        diagnostics = {
         "market_watch_dates": dict(
             Counter(
                 str(row.get("dEven"))
@@ -269,6 +269,10 @@ def main():
         ),
 
         "market_overview": overview,
+
+        "market_watch_samples": market_watch[:3],
+
+        "client_type_samples": client_type[:3],
 
         "indices_date_samples": [
             {
