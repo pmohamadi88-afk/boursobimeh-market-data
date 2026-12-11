@@ -259,6 +259,57 @@ def main():
         ][:10]
     })
         
+ 
+        # تطبیق اطلاعات دیده‌بان بازار و معاملات حقیقی/حقوقی
+    client_by_code = {
+        str(row.get("insCode")): row
+        for row in client_type
+        if row.get("insCode") is not None
+    }
+
+    common_rows = [
+        row for row in market_watch
+        if str(row.get("insCode")) in client_by_code
+    ]
+
+    def to_number(value):
+        try:
+            return float(value or 0)
+        except (ValueError, TypeError):
+            return 0
+
+    active_rows = [
+        row for row in common_rows
+        if to_number(row.get("zTotTran")) > 0
+    ]
+
+    selected_rows = (active_rows or common_rows)[:5]
+
+    matched_samples = []
+
+    for row in selected_rows:
+        code = str(row.get("insCode"))
+        client = client_by_code[code]
+
+        matched_samples.append({
+            "symbol": row.get("lva"),
+            "insCode": code,
+            "closing_price": row.get("pClosing"),
+            "last_price": row.get("pDrCotVal"),
+            "trade_count": row.get("zTotTran"),
+            "trade_volume": row.get("qTotTran5J"),
+            "trade_value": row.get("qTotCap"),
+
+            "buy_individual_volume": client.get("buy_I_Volume"),
+            "buy_legal_volume": client.get("buy_N_Volume"),
+            "sell_individual_volume": client.get("sell_I_Volume"),
+            "sell_legal_volume": client.get("sell_N_Volume"),
+
+            "individual_buyers": client.get("buy_CountI"),
+            "individual_sellers": client.get("sell_CountI"),
+
+            "has_daily_trade": to_number(row.get("zTotTran")) > 0
+        })
     # اطلاعات تشخیصی برای بررسی تاریخ بازار
     diagnostics = {
         "market_watch_dates": dict(
