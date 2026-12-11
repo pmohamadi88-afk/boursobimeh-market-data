@@ -242,7 +242,26 @@ def main():
         "passed": len(overlap) > 0,
         "value": len(overlap)
     })
+    # اطلاعات تشخیصی برای بررسی تاریخ بازار
+    diagnostics = {
+        "market_watch_dates": dict(
+            Counter(
+                str(row.get("dEven"))
+                for row in market_watch
+            )
+        ),
 
+        "market_overview": overview,
+
+        "indices_date_samples": [
+            {
+                key: row.get(key)
+                for key in ["insCode", "dEven", "hEven"]
+                if key in row
+            }
+            for row in indices[:5]
+        ]
+    }
     failed_checks = [
         item for item in checks
         if not item["passed"]
@@ -271,6 +290,7 @@ def main():
         },
 
         "checks": checks,
+        "diagnostics": diagnostics,
         "errors": errors,
         "failed_checks": failed_checks
     }
