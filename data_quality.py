@@ -8,7 +8,13 @@ from datetime import datetime, timezone
 from collections import Counter
 
 
+# ==================================================
+# 1. تنظیمات
+# ==================================================
+
 BASE = "https://cdn.tsetmc.com"
+
+DATA_DIR = "site/data"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0",
@@ -32,39 +38,36 @@ ENDPOINTS = {
 }
 
 
-# ==========================================
-# 1. نگاشت نام فیلدهای کوتاه و بلند
-# ==========================================
+# ==================================================
+# 2. نگاشت فیلدهای داده‌های بازار
+# ==================================================
 
 ALIASES = {
+
     "symbol": ["lva", "symbol"],
-    "insCode": ["insCode"],
-    "closing": ["pClosing", "pcl"],
-    "last": ["pDrCotVal", "pdv"],
-    "yesterday": ["priceYesterday", "py"],
-    "trade_count": ["zTotTran", "ztt"],
-    "volume": ["qTotTran5J", "qtj"],
-    "value": ["qTotCap", "qtc"],
+
+    "closing": ["pcl", "pClosing"],
+
+    "last": ["pdv", "pDrCotVal"],
+
+    "yesterday": ["py", "priceYesterday"],
+
+    "trade_count": ["ztt", "zTotTran"],
+
+    "volume": ["qtj", "qTotTran5J"],
+
+    "value": ["qtc", "qTotCap"],
+
     "date": ["dEven"]
+
 }
 
 
-def get_value(row, field):
+# ==================================================
+# 3. توابع عمومی
+# ==================================================
 
-    if not isinstance(row, dict):
-        return None
-
-    for key in ALIASES.get(field, [field]):
-
-        value = row.get(key)
-
-        if value is not None:
-            return value
-
-    return None
-
-
-def to_number(value):
+def number(value):
 
     try:
 
@@ -76,15 +79,49 @@ def to_number(value):
         )
 
     except (ValueError, TypeError):
+
         return 0.0
 
 
-def normalize_code(value):
+def get_value(row, field):
 
-    if value is None:
+    if not isinstance(row, dict):
         return None
 
-    return str(value).strip()
+    keys = ALIASES.get(field, [field])
+
+    values = []
+
+    for key in keys:
+
+        value = row.get(key)
+
+        if value is not None:
+            values.append(value)
+
+    if not values:
+        return None
+
+    # اولویت با مقدار غیرصفر است.
+    # این موضوع برای پاسخ‌های TSETMC ضروری است.
+
+    for value in values:
+
+        if isinstance(value, bool):
+            continue
+
+        try:
+
+            if number(value) != 0:
+                return value
+
+        except Exception:
+            pass
+
+    # اگر تمام مقادیر صفر باشند،
+    # اولین مقدار موجود برگردانده می‌شود.
+
+    return values[0]
 
 
 def extract_list(data, key):
@@ -97,38 +134,52 @@ def extract_list(data, key):
     return value if isinstance(value, list) else []
 
 
-def duplicate_count(rows, field):
+def normalize_code(value):
 
-    values = [
-        normalize_code(row.get(field))
-        for row in rows
-        if row.get(field) is not None
-    ]
+    if value is None:
+        return None
 
-    return len(values) - len(set(values))
+    return str(value).strip()
 
 
 def valid_date(value):
 
-    s = str(value or "").strip()
+    value = str(value or "").strip()
 
     return (
-        len(s) == 8
-        and s.isdigit()
-        and s != "00000000"
+        len(value) == 8
+        and value.isdigit()
+        and value != "00000000"
     )
 
 
-# ==========================================
-# 2. دریافت اطلاعات از TSETMC
-# ==========================================
+def duplicate_count(rows):
 
-def main():
+    codes = [
+
+        normalize_code(row.get("insCode"))
+
+        for row in rows
+
+        if row.get("insCode") is not None
+
+    ]
+
+    return len(codes) - len(set(codes))
+
+
+# ==================================================
+# 4. دریافت اطلاعات
+# ==================================================
+
+def download_data():
 
     session = requests.Session()
+
     session.headers.update(HEADERS)
 
     raw_data = {}
+
     errors = []
 
     for name, endpoint in ENDPOINTS.items():
@@ -147,8 +198,9 @@ def main():
             data = response.json()
 
             if not isinstance(data, dict):
+
                 raise ValueError(
-                    "Invalid response structure"
+                    "Invalid JSON structure"
                 )
 
             raw_data[name] = data
@@ -156,16 +208,17 @@ def main():
         except Exception as error:
 
             errors.append({
+
                 "source": name,
+
                 "error": str(error)
+
             })
 
-    os.makedirs("site/data", exist_ok=True)
-
-    # ذخیره داده‌های خام
+    os.makedirs(DATA_DIR, exist_ok=True)
 
     with open(
-        "site/data/market-raw.json",
+        os.path.join(DATA_DIR, "market-raw.json"),
         "w",
         encoding="utf-8"
     ) as file:
@@ -176,10 +229,16 @@ def main():
             ensure_ascii=False
         )
 
+    return raw_data, errors
 
-    # ==========================================
-    # 3. استخراج اطلاعات
-    # ==========================================
+
+# ==================================================
+# 5. تحلیل و کنترل کیفیت
+# ==================================================
+
+def main():
+
+    raw_data, errors = download_data()
 
     market_watch = extract_list(
         raw_data.get("market_watch", {}),
@@ -202,19 +261,23 @@ def main():
         ).get("marketOverview")
     )
 
-
-    # ==========================================
-    # 4. بررسی اولیه منابع
-    # ==========================================
-
     checks = []
+
+
+    # ----------------------------------------------
+    # بررسی منابع
+    # ----------------------------------------------
 
     for name in ENDPOINTS:
 
         checks.append({
+
             "check": "source_" + name,
+
             "passed": name in raw_data
+
         })
+
 
     checks.extend([
 
@@ -238,24 +301,22 @@ def main():
 
         {
             "check": "market_overview_exists",
-            "passed": overview is not None
+            "passed": isinstance(overview, dict)
         }
 
     ])
 
 
-    # ==========================================
-    # 5. بررسی شناسه‌های تکراری
-    # ==========================================
+    # ----------------------------------------------
+    # بررسی شناسه‌ها
+    # ----------------------------------------------
 
     market_duplicates = duplicate_count(
-        market_watch,
-        "insCode"
+        market_watch
     )
 
     client_duplicates = duplicate_count(
-        client_type,
-        "insCode"
+        client_type
     )
 
     checks.extend([
@@ -275,20 +336,28 @@ def main():
     ])
 
 
-    # ==========================================
-    # 6. تطبیق نمادها
-    # ==========================================
+    # ----------------------------------------------
+    # تطبیق شناسه نمادها
+    # ----------------------------------------------
 
     market_codes = {
+
         normalize_code(row.get("insCode"))
+
         for row in market_watch
+
         if row.get("insCode") is not None
+
     }
 
     client_codes = {
+
         normalize_code(row.get("insCode"))
+
         for row in client_type
+
         if row.get("insCode") is not None
+
     }
 
     overlap = market_codes.intersection(
@@ -306,77 +375,87 @@ def main():
     })
 
 
-    # ==========================================
-    # 7. بررسی فیلدهای ضروری
-    # ==========================================
+    # ----------------------------------------------
+    # بررسی اطلاعات ضروری
+    # ----------------------------------------------
 
-    required_fields = [
-        "insCode",
-        "closing",
-        "last",
-        "value"
-    ]
-
-    missing_fields = Counter()
+    missing = Counter()
 
     for row in market_watch:
 
-        for field in required_fields:
+        for field in [
+            "insCode",
+            "closing",
+            "last",
+            "value"
+        ]:
 
-            if get_value(row, field) is None:
-                missing_fields[field] += 1
+            if field == "insCode":
+
+                value = row.get("insCode")
+
+            else:
+
+                value = get_value(row, field)
+
+            if value is None:
+
+                missing[field] += 1
 
     checks.append({
 
         "check": "market_watch_required_fields",
 
-        "passed": sum(missing_fields.values()) == 0,
+        "passed": sum(missing.values()) == 0,
 
-        "missing": dict(missing_fields)
-
-    })
-
-
-    # ==========================================
-    # 8. استخراج تاریخ معتبر بازار
-    # ==========================================
-
-    dates = sorted({
-
-        str(get_value(row, "date")).strip()
-
-        for row in market_watch
-
-        if valid_date(
-            get_value(row, "date")
-        )
+        "missing": dict(missing)
 
     })
 
-    overview_date = ""
+
+    # ----------------------------------------------
+    # تاریخ بازار
+    # ----------------------------------------------
+
+    overview_date = None
 
     if isinstance(overview, dict):
 
-        overview_date = str(
-            overview.get(
-                "marketActivityDEven", ""
-            )
-        ).strip()
+        overview_date = overview.get(
+            "marketActivityDEven"
+        )
 
-    if dates:
+    if valid_date(overview_date):
 
-        market_date = dates[-1]
-        market_date_source = "market_watch"
+        market_date = str(overview_date)
 
-    elif valid_date(overview_date):
-
-        market_date = overview_date
-        market_date_source = "market_overview"
+        date_source = "market_overview"
 
     else:
 
-        market_date = None
-        market_date_source = None
+        dates = [
+
+            str(get_value(row, "date"))
+
+            for row in market_watch
+
+            if valid_date(
+                get_value(row, "date")
+            )
+
+        ]
+
+        if dates:
+
+            market_date = max(dates)
+
+            date_source = "market_watch"
+
+        else:
+
+            market_date = None
+
+            date_source = None
 
     checks.append({
 
@@ -386,20 +465,14 @@ def main():
 
         "value": market_date,
 
-        "source": market_date_source,
-
-        "invalid_date_values": [
-            str(row.get("dEven"))
-            for row in market_watch
-            if not valid_date(row.get("dEven"))
-        ][:10]
+        "source": date_source
 
     })
 
 
-    # ==========================================
-    # 9. تطبیق اطلاعات حقیقی و حقوقی
-    # ==========================================
+    # ==================================================
+    # 6. تطبیق معاملات حقیقی و حقوقی
+    # ==================================================
 
     client_by_code = {
 
@@ -413,7 +486,9 @@ def main():
 
     common_rows = [
 
-        row for row in market_watch
+        row
+
+        for row in market_watch
 
         if normalize_code(
             row.get("insCode")
@@ -421,13 +496,13 @@ def main():
 
     ]
 
-    # فقط نمادهای دارای معامله واقعی
-
     active_rows = [
 
-        row for row in common_rows
+        row
 
-        if to_number(
+        for row in common_rows
+
+        if number(
             get_value(row, "trade_count")
         ) > 0
 
@@ -491,29 +566,18 @@ def main():
             "individual_sellers":
                 client.get("sell_CountI"),
 
-            "instrument_flow":
-                row.get("flow"),
+            "flow": row.get("flow"),
 
-            "instrument_group":
-                row.get("cGrValCot"),
-
-            "has_daily_trade": True
+            "cGrValCot": row.get("cGrValCot")
 
         })
 
 
-    # ==========================================
-    # 10. نمونه داده‌های تشخیصی
-    # ==========================================
+    # ==================================================
+    # 7. اطلاعات تشخیصی
+    # ==================================================
 
     diagnostics = {
-
-        "market_watch_dates": dict(
-            Counter(
-                str(row.get("dEven"))
-                for row in market_watch
-            )
-        ),
 
         "market_overview": overview,
 
@@ -523,41 +587,50 @@ def main():
         "client_type_samples":
             client_type[:5],
 
+        "matched_samples":
+            matched_samples,
+
+        "common_symbols":
+            len(common_rows),
+
+        "active_common_symbols":
+            len(active_rows),
+
+        "market_watch_dates":
+            dict(
+                Counter(
+                    str(row.get("dEven"))
+                    for row in market_watch
+                )
+            ),
+
         "indices_date_samples": [
 
             {
-                key: row.get(key)
+                "insCode": row.get("insCode"),
 
-                for key in [
-                    "insCode",
-                    "dEven",
-                    "hEven"
-                ]
+                "dEven": row.get("dEven"),
 
-                if key in row
+                "hEven": row.get("hEven")
 
             }
 
             for row in indices[:5]
 
-        ],
-
-        "matched_samples": matched_samples,
-
-        "active_common_symbols": len(active_rows),
-
-        "common_symbols": len(common_rows)
+        ]
 
     }
 
 
-    # ==========================================
-    # 11. تعیین وضعیت کیفیت داده
-    # ==========================================
+    # ==================================================
+    # 8. نتیجه کنترل کیفیت
+    # ==================================================
 
     failed_checks = [
 
-        item for item in checks
+        item
+
+        for item in checks
 
         if not item["passed"]
 
@@ -610,12 +683,12 @@ def main():
     }
 
 
-    # ==========================================
-    # 12. ذخیره خروجی
-    # ==========================================
+    # ==================================================
+    # 9. ذخیره خروجی
+    # ==================================================
 
     with open(
-        "site/data/data-quality.json",
+        os.path.join(DATA_DIR, "data-quality.json"),
         "w",
         encoding="utf-8"
     ) as file:
@@ -643,4 +716,5 @@ def main():
 
 
 if __name__ == "__main__":
+
     main()
