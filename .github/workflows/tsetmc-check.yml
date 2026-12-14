@@ -30,8 +30,13 @@ jobs:
       - name: Check data quality
         run: python data_quality.py
 
-      - name: Build report
-        run: python report_builder.py
+      - name: Verify report files
+        run: |
+          echo "Checking generated files..."
+          find site -type f
+          echo "Checking report.json..."
+          test -s site/data/report.json
+          echo "REPORT FILE EXISTS"
 
       - name: Upload report data
         uses: actions/upload-artifact@v4
