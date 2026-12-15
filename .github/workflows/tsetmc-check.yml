@@ -35,6 +35,9 @@ jobs:
       - name: Check data quality
         run: python data_quality.py
 
+      - name: Slim market raw data
+        run: python slim_market_raw.py
+
       - name: Build report
         run: python report_builder.py
 
