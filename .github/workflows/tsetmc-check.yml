@@ -1,11 +1,12 @@
 name: TSETMC Daily Report
 'on': 
-workflow_dispatch:schedule: 
-- cron: '15 9 * * 6,0,1,2,3'
+workflow_dispatch:schedule: - cron: '15 9 * * 6,0,1,2,3'
 concurrency: 
-group:tsetmc-daily-report cancel-in-progress: false
+  group:tsetmc-daily-report cancel-in-progress: false
 permissions: 
-contents:write pages: write id-token: write
+  contents: write
+  pages: write
+  id-token: write
 jobs:build:runs-on: ubuntu-latest
 steps:
   - name: Checkout
