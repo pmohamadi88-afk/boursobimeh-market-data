@@ -1,6 +1,8 @@
 name: TSETMC Daily Report
-'on':
+
+on:
 workflow_dispatch:
+
 schedule:
 - cron: '15 9 * * 6,0,1,2,3'
 
@@ -16,9 +18,10 @@ id-token: write
 jobs:
 build:
 runs-on: ubuntu-latest
+
 steps:
-- name: Checkout
-uses: actions/checkout@v4
+  - name: Checkout
+    uses: actions/checkout@v4
 
   - name: Setup Python
     uses: actions/setup-python@v5
@@ -37,8 +40,6 @@ uses: actions/checkout@v4
   - name: Build report
     run: python report_builder.py
 
-  # history.json must be committed so the next scheduled run can
-  # continue the rolling 90-day history instead of starting from zero.
   - name: Persist rolling market history
     run: |
       git config user.name "github-actions[bot]"
