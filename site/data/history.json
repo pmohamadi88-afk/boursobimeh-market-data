@@ -1,0 +1,16 @@
+{
+  "updated_at": "2026-12-15T18:07:44+00:00",
+  "history": [
+    {
+      "date": "2026/12/15",
+      "equityTurnover": 69721.94,
+      "totalMarketTurnover": 73285.1,
+      "positive": 760,
+      "negative": 300,
+      "unchanged": 14,
+      "totalIndex": 10191826.2,
+      "equalIndex": 3176002.0,
+      "realNetEstimate": 6624.65
+    }
+  ]
+}
