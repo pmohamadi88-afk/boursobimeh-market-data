@@ -1,58 +1,67 @@
 name: TSETMC Daily Report
-'on': 
-workflow_dispatch:schedule: - cron: '15 9 * * 6,0,1,2,3'
-concurrency: 
-  group:tsetmc-daily-report cancel-in-progress: false
-permissions: 
+
+'on':
+  workflow_dispatch:
+  schedule:
+    - cron: '15 9 * * 6,0,1,2,3'
+
+concurrency:
+  group: tsetmc-daily-report
+  cancel-in-progress: false
+
+permissions:
   contents: write
   pages: write
   id-token: write
-jobs:build:runs-on: ubuntu-latest
-steps:
-  - name: Checkout
-    uses: actions/checkout@v4
 
-  - name: Setup Python
-    uses: actions/setup-python@v5
-    with:
-      python-version: '3.12'
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: Install requirements
-    run: pip install -r requirements.txt
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-  - name: Test TSETMC
-    run: python tsetmc_test.py
+      - name: Install requirements
+        run: pip install -r requirements.txt
 
-  - name: Check data quality
-    run: python data_quality.py
+      - name: Test TSETMC
+        run: python tsetmc_test.py
 
-  - name: Build report
-    run: python report_builder.py
+      - name: Check data quality
+        run: python data_quality.py
 
-  - name: Persist rolling market history
-    run: |
-      git config user.name "github-actions[bot]"
-      git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      git add -f site/data/history.json
-      if ! git diff --cached --quiet; then
-        git commit -m "Update rolling market history"
-        git push origin "HEAD:${GITHUB_REF_NAME}"
-      else
-        echo "History has no changes."
-      fi
+      - name: Build report
+        run: python report_builder.py
 
-  - name: Upload report data
-    uses: actions/upload-artifact@v4
-    with:
-      name: daily-report-data
-      path: site/data/
-      if-no-files-found: error
-      retention-days: 7
+      - name: Persist rolling market history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f site/data/history.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update rolling market history"
+            git push origin "HEAD:${GITHUB_REF_NAME}"
+          else
+            echo "History has no changes."
+          fi
 
-  - name: Upload Pages artifact
-    uses: actions/upload-pages-artifact@v3
-    with:
-      path: site
+      - name: Upload report data
+        uses: actions/upload-artifact@v4
+        with:
+          name: daily-report-data
+          path: site/data/
+          if-no-files-found: error
+          retention-days: 7
 
-  - name: Deploy Pages
-    uses: actions/deploy-pages@v4
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy Pages
+        uses: actions/deploy-pages@v4
